@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERSUIT — Agenda Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Asul&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --yellow: #EDC620;
+    --charcoal: #232323;
+    --light-grey: #EAE9EA;
+    --warm-grey: #D4D0CF;
+    --mid-grey: #A09D9D;
+    --blue-grey: #4B585C;
+    --font-head: 'Asul', Georgia, serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-body); background: var(--light-grey); min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { background: var(--charcoal); padding: 18px 36px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-family: var(--font-head); font-size: 20px; color: var(--yellow); letter-spacing: 0.14em; text-transform: uppercase; }
+  .header-sub { font-size: 11px; color: var(--mid-grey); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  main { flex: 1; max-width: 680px; width: 100%; margin: 48px auto; padding: 0 24px; }
+
+  .card { background: #fff; border-radius: 8px; border: 1px solid var(--warm-grey); padding: 36px; }
+
+  label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--blue-grey); margin-bottom: 7px; }
+
+  .input-wrap { position: relative; }
+  input[type="text"], textarea {
+    width: 100%; font-family: var(--font-body); font-size: 14px; color: #111;
+    background: var(--light-grey); border: 1px solid var(--warm-grey); border-radius: 5px;
+    padding: 10px 13px; outline: none; transition: border-color 0.15s, background 0.15s;
+  }
+  input:focus, textarea:focus { border-color: var(--yellow); background: #fff; }
+  textarea { min-height: 140px; resize: vertical; line-height: 1.6; }
+
+  /* Autocomplete dropdown */
+  .autocomplete-list {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 100;
+    background: #fff; border: 1px solid var(--warm-grey); border-top: none;
+    border-radius: 0 0 5px 5px; max-height: 220px; overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: none;
+  }
+  .autocomplete-item {
+    padding: 9px 13px; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .autocomplete-item:hover, .autocomplete-item.active { background: var(--light-grey); }
+  .autocomplete-item .channel-tag {
+    font-size: 10px; color: var(--mid-grey); font-family: monospace; flex-shrink: 0;
+  }
+
+  /* Matched account pill */
+  .match-pill {
+    display: none; margin-top: 6px; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .match-pill .pill {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 3px 9px; border-radius: 20px; background: var(--charcoal); color: var(--yellow);
+  }
+  .match-pill .pill-slack { background: #4A154B; color: #fff; }
+  .match-pill .no-match { color: var(--mid-grey); font-size: 11px; }
+
+  .field { margin-bottom: 24px; }
+  .hint { font-size: 11px; color: var(--mid-grey); margin-top: 5px; line-height: 1.5; }
+
+  /* Data sources reminder */
+  .sources-reminder {
+    background: var(--light-grey);
+    border: 1px solid var(--warm-grey);
+    border-left: 3px solid var(--yellow);
+    border-radius: 5px;
+    padding: 14px 16px;
+    margin-bottom: 28px;
+  }
+  .sources-reminder-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--blue-grey); margin-bottom: 10px;
+  }
+  .sources-list {
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .source-row {
+    display: flex; align-items: flex-start; gap: 10px; font-size: 12px; color: #333; line-height: 1.4;
+  }
+  .source-icon {
+    font-size: 13px; flex-shrink: 0; margin-top: 1px;
+  }
+  .source-name {
+    font-weight: 600; color: #111;
+  }
+  .source-desc {
+    color: var(--mid-grey);
+  }
+
+  .generate-btn {
+    width: 100%; font-family: var(--font-head); font-size: 13px; letter-spacing: 0.14em;
+    text-transform: uppercase; padding: 15px; background: var(--charcoal); color: var(--yellow);
+    border: none; border-radius: 5px; cursor: pointer; transition: background 0.2s; margin-top: 8px;
+  }
+  .generate-btn:hover { background: #000; }
+  .generate-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .output-wrap { margin-top: 32px; display: none; }
+  .output-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .output-title { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--blue-grey); }
+  .copy-btn {
+    font-family: var(--font-body); font-size: 11px; font-weight: 700; letter-spacing: 0.07em;
+    text-transform: uppercase; padding: 6px 14px; background: var(--yellow); color: #000;
+    border: none; border-radius: 4px; cursor: pointer; transition: opacity 0.15s; display: none;
+  }
+  .copy-btn:hover { opacity: 0.8; }
+
+  .source-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .source-tag {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 3px 9px; border-radius: 20px;
+  }
+  .source-tag.hs { background: #FF7A59; color: #fff; }
+  .source-tag.slack { background: #4A154B; color: #fff; }
+  .source-tag.manual { background: var(--warm-grey); color: var(--blue-grey); }
+
+  .output-box {
+    background: var(--light-grey); border: 1px solid var(--warm-grey); border-radius: 5px;
+    padding: 20px 22px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.8;
+    color: #111; font-family: var(--font-body);
+  }
+  .spinner-wrap { display: flex; align-items: center; gap: 12px; padding: 20px 0; color: var(--mid-grey); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .spinner { width: 20px; height: 20px; border: 2px solid var(--warm-grey); border-top-color: var(--yellow); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">PERSUIT</div>
+  <div class="header-sub">Agenda Builder</div>
+</header>
+
+<main>
+  <div class="card">
+
+    <div class="sources-reminder">
+      <div class="sources-reminder-title">What this tool pulls from</div>
+      <div class="sources-list">
+        <div class="source-row">
+          <span class="source-icon">🟠</span>
+          <span><span class="source-name">HubSpot</span> <span class="source-desc">— notes, tasks, logged emails, and recent activity for the account. Make sure your last call notes and any key emails are logged before generating.</span></span>
+        </div>
+        <div class="source-row">
+          <span class="source-icon">🟣</span>
+          <span><span class="source-name">Slack</span> <span class="source-desc">— the <code style="font-size:11px;background:#eee;padding:1px 4px;border-radius:3px;">#acct-</code> channel for the account. Recent messages, open threads, and flagged items are included automatically.</span></span>
+        </div>
+        <div class="source-row">
+          <span class="source-icon">✉️</span>
+          <span><span class="source-name">Emails</span> <span class="source-desc">— pulled via HubSpot. If a client email isn't showing up in the agenda, check it's been logged against the company record.</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Client Name</label>
+      <div class="input-wrap">
+        <input type="text" id="clientName" placeholder="Start typing a client name…" autocomplete="off" oninput="onClientInput()" onkeydown="onClientKey(event)">
+        <div class="autocomplete-list" id="autocompleteList"></div>
+      </div>
+      <div class="match-pill" id="matchPill"></div>
+    </div>
+
+    <div class="field">
+      <label>Highlights &amp; Key Points</label>
+      <textarea id="highlights" placeholder="e.g.
+- Still waiting on legal ops to confirm rollout date
+- Usage dipped last month — worth flagging
+- They asked about the new matter intake feature
+- Action from last call: Sarah to share updated spend data"></textarea>
+      <div class="hint">Anything not already in HubSpot or Slack — a conversation from this morning, a gut feeling, something you want to make sure gets raised. Claude combines this with the pulled context to build the agenda.</div>
+    </div>
+
+    <button class="generate-btn" id="generateBtn" onclick="generate()">Generate Agenda</button>
+
+    <div class="output-wrap" id="outputWrap">
+      <div class="output-label">
+        <div class="output-title">Ready to paste</div>
+        <button class="copy-btn" id="copyBtn" onclick="copyText()">Copy</button>
+      </div>
+      <div class="source-tags" id="sourceTags"></div>
+      <div class="output-box" id="outputBox"></div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+// ── Account mapping ──────────────────────────────────────────────────────────
+// [slackChannel, displayName, hubspotName]
+// hubspotName = null means use displayName for HubSpot lookup
+const ACCOUNTS = [
+  ['acc-actis',                  'Actis',                            null],
+  ['acct-accenture',             'Accenture',                        null],
+  ['acct-acrisure',              'Acrisure',                         null],
+  ['acct-adm',                   'ADM',                              'Archer Daniels Midland'],
+  ['acct-adobe',                 'Adobe',                            null],
+  ['acct-adq',                   'ADQ',                              null],
+  ['acct-advance',               'Advance',                          null],
+  ['acct-ajg',                   'AJ Gallagher',                     'Arthur J. Gallagher'],
+  ['acct-alsf',                  'African Legal Support Facility',   null],
+  ['acct-amex',                  'American Express',                 null],
+  ['acct-anglo-american',        'Anglo American',                   null],
+  ['acct-aon',                   'Aon',                              null],
+  ['acct-ares',                  'Ares',                             null],
+  ['acct-atlassian',             'Atlassian',                        null],
+  ['acct-autodesk',              'Autodesk',                         null],
+  ['acct-bank-of-america',       'Bank of America',                  null],
+  ['acct-bank-of-america-expansion', 'Bank of America (Expansion)',  'Bank of America'],
+  ['acct-basf',                  'BASF',                             null],
+  ['acct-bayer',                 'Bayer',                            null],
+  ['acct-biorad',                'Bio-Rad Laboratories',             null],
+  ['acct-blackstone',            'Blackstone',                       null],
+  ['acct-block',                 'Block',                            'Block (Square)'],
+  ['acct-bp',                    'BP',                               null],
+  ['acct-bt',                    'BT',                               null],
+  ['acct-capvest',               'CapVest',                          null],
+  ['acct-cargill',               'Cargill',                          null],
+  ['acct-caseys',                "Casey's",                          null],
+  ['acct-cba',                   'Commonwealth Bank of Australia',   null],
+  ['acct-chemours',              'Chemours',                         null],
+  ['acct-citgo',                 'Citgo',                            null],
+  ['acct-citi',                  'Citi',                             'Citibank'],
+  ['acct-coherent',              'Coherent',                         null],
+  ['acct-collinson-group',       'Collinson Group',                  null],
+  ['acct-commonwealth',          'Commonwealth',                     null],
+  ['acct-compass-pathways',      'Compass Pathways',                 null],
+  ['acct-con-edison',            'Con Edison',                       null],
+  ['acct-constellation',         'Constellation',                    null],
+  ['acct-corteva',               'Corteva',                         null],
+  ['acct-cytokinetics',          'Cytokinetics',                     null],
+  ['acct-dana-farber',           'Dana-Farber',                      null],
+  ['acct-danaher',               'Danaher',                          null],
+  ['acct-dentons',               'Dentons',                          null],
+  ['acct-dhl',                   'DHL',                              null],
+  ['acct-directv',               'DirecTV',                          null],
+  ['acct-disney',                'Disney',                           null],
+  ['acct-doordash',              'DoorDash',                         null],
+  ['acct-dropbox',               'Dropbox',                          null],
+  ['acct-duke-energy',           'Duke Energy',                      null],
+  ['acct-eastman',               'Eastman',                          null],
+  ['acct-ebay',                  'eBay',                             null],
+  ['acct-eku-energy',            'EKU Energy',                       null],
+  ['acct-elanco',                'Elanco',                           null],
+  ['acct-eqt',                   'EQT',                              null],
+  ['acct-equinix',               'Equinix',                          null],
+  ['acct-exxon',                 'ExxonMobil',                       null],
+  ['acct-fidelity',              'Fidelity',                         null],
+  ['acct-fis',                   'FIS',                              null],
+  ['acct-frasers',               'Frasers',                          null],
+  ['acct-ftv-capital',           'FTV Capital',                      null],
+  ['acct-ga',                    'General Atlantic',                  null],
+  ['acct-gilead',                'Gilead',                           null],
+  ['acct-gm-poc',                'General Motors',                   null],
+  ['acct-gsk',                   'GSK',                              null],
+  ['acct-haveli-investments',    'Haveli Investments',               null],
+  ['acct-heineken',              'Heineken',                         null],
+  ['acct-henderson',             'Henderson',                        null],
+  ['acct-hsbc',                  'HSBC',                             null],
+  ['acct-hubspot',               'HubSpot',                          null],
+  ['acct-ibm',                   'IBM',                              null],
+  ['acct-ifm-investors',         'IFM Investors',                    null],
+  ['acct-imperial-brands',       'Imperial Brands',                  null],
+  ['acct-intel',                 'Intel',                            null],
+  ['acct-intuit',                'Intuit',                           null],
+  ['acct-investindustrial',      'Investindustrial',                 null],
+  ['acct-iqvia',                 'IQVIA',                            null],
+  ['acct-ja-solar',              'JA Solar',                         null],
+  ['acct-jetblue',               'JetBlue',                          null],
+  ['acct-jll',                   'JLL',                              null],
+  ['acct-jnj',                   'Johnson & Johnson',                null],
+  ['acct-jpmorgan',              'JPMorgan',                         'JP Morgan'],
+  ['acct-juul',                  'Juul',                             null],
+  ['acct-kenvue',                'Kenvue',                           null],
+  ['acct-kkr',                   'KKR',                              null],
+  ['acct-l3harris',              'L3Harris',                         null],
+  ['acct-lionco',                'Lionco',                           null],
+  ['acct-lloyds',                'Lloyds',                           null],
+  ['acct-lyft',                  'Lyft',                             null],
+  ['acct-marex',                 'Marex',                            null],
+  ['acct-mars',                  'Mars',                             null],
+  ['acct-mastercard',            'Mastercard',                       null],
+  ['acct-medline',               'Medline',                          null],
+  ['acct-medtronic',             'Medtronic',                        null],
+  ['acct-merck-group',           'Merck Group',                      null],
+  ['acct-meta',                  'Meta',                             null],
+  ['acct-metlife',               'MetLife',                          null],
+  ['acct-microsoft',             'Microsoft',                        null],
+  ['acct-millerknoll',           'MillerKnoll',                      null],
+  ['acct-moderna',               'Moderna',                          null],
+  ['acct-molsoncoors',           'Molson Coors',                     null],
+  ['acct-national-grid',         'National Grid',                    null],
+  ['acct-natwest',               'NatWest',                          null],
+  ['acct-nestle',                'Nestlé',                           'Nestle'],
+  ['acct-nextera',               'NextEra',                          null],
+  ['acct-nike',                  'Nike',                             null],
+  ['acct-nokia',                 'Nokia',                            null],
+  ['acct-norsk-hydro',           'Norsk Hydro',                      null],
+  ['acct-novartis',              'Novartis',                         null],
+  ['acct-opella',                'Opella',                           null],
+  ['acct-openai',                'OpenAI',                           null],
+  ['acct-p66',                   'Phillips 66',                      null],
+  ['acct-patient-square-capital','Patient Square Capital',            null],
+  ['acct-paypalpb',              'PayPal',                           null],
+  ['acct-pemberton',             'Pemberton',                        null],
+  ['acct-pepsi',                 'PepsiCo',                          null],
+  ['acct-pfizer',                'Pfizer',                           null],
+  ['acct-pge',                   'Pacific Gas and Electric',         'PG&E'],
+  ['acct-pnc',                   'PNC',                              null],
+  ['acct-ppg',                   'PPG',                              null],
+  ['acct-prudential',            'Prudential',                       null],
+  ['acct-qia',                   'Qatar Investment Authority',       'QIA'],
+  ['acct-rabobank',              'Rabobank',                         null],
+  ['acct-roku',                  'Roku',                             null],
+  ['acct-rollsroyce',            'Rolls-Royce',                      null],
+  ['acct-sanofi',                'Sanofi',                           null],
+  ['acct-sap',                   'SAP',                              null],
+  ['acct-severn-trent',          'Severn Trent',                     null],
+  ['acct-shell',                 'Shell',                            null],
+  ['acct-smbc',                  'Sumitomo Mitsui Banking',          'SMBC'],
+  ['acct-sofi',                  'SoFi',                             null],
+  ['acct-softbank',              'SoftBank',                         null],
+  ['acct-sse',                   'SSE',                              null],
+  ['acct-standard-chartered',    'Standard Chartered',               null],
+  ['acct-state-street',          'State Street',                     null],
+  ['acct-stryker',               'Stryker',                          null],
+  ['acct-syngenta',              'Syngenta',                         null],
+  ['acct-target',                'Target',                           null],
+  ['acct-td-bank',               'TD Bank',                          null],
+  ['acct-thermo-fisher',         'Thermo Fisher',                    null],
+  ['acct-tiaa',                  'TIAA',                             null],
+  ['acct-toro',                  'Toro',                             null],
+  ['acct-tristan-capital',       'Tristan Capital',                  null],
+  ['acct-twilio',                'Twilio',                           null],
+  ['acct-tyson',                 'Tyson',                            null],
+  ['acct-ubs',                   'UBS',                              null],
+  ['acct-unfi',                  'UNFI',                             null],
+  ['acct-unilever',              'Unilever',                         null],
+  ['acct-univar',                'Univar',                           null],
+  ['acct-us-bank',               'US Bank',                          null],
+  ['acct-uss',                   'Universities Superannuation Scheme','USS'],
+  ['acct-uss-ia',                'USS Investment Advisers',          'USS'],
+  ['acct-walmart',               'Walmart',                          null],
+  ['acct-wellsfargo',            'Wells Fargo',                      null],
+  ['acct-westinghouse',          'Westinghouse',                     null],
+  ['acct-zimmer_biomet',         'Zimmer Biomet',                    null],
+];
+
+let selectedAccount = null;
+let acActiveIdx = -1;
+
+function normalize(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function getMatches(query) {
+  if (!query || query.length < 2) return [];
+  const q = normalize(query);
+  return ACCOUNTS.filter(([channel, display]) =>
+    normalize(display).includes(q) || normalize(channel).includes(q)
+  ).slice(0, 8);
+}
+
+function onClientInput() {
+  const val = document.getElementById('clientName').value;
+  selectedAccount = null;
+  updateMatchPill(null);
+  renderDropdown(val);
+}
+
+function renderDropdown(val) {
+  const list = document.getElementById('autocompleteList');
+  const matches = getMatches(val);
+  acActiveIdx = -1;
+  if (!matches.length) { list.style.display = 'none'; return; }
+  list.innerHTML = matches.map((acc, i) =>
+    `<div class="autocomplete-item" data-idx="${i}" onmousedown="selectAccount(${ACCOUNTS.indexOf(acc)})">
+      <span>${acc[1]}</span>
+      <span class="channel-tag">#${acc[0]}</span>
+    </div>`
+  ).join('');
+  list.style.display = 'block';
+}
+
+function selectAccount(idx) {
+  selectedAccount = ACCOUNTS[idx];
+  document.getElementById('clientName').value = selectedAccount[1];
+  document.getElementById('autocompleteList').style.display = 'none';
+  updateMatchPill(selectedAccount);
+}
+
+function updateMatchPill(acc) {
+  const el = document.getElementById('matchPill');
+  if (!acc) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'flex';
+  el.innerHTML = `<span class="pill pill-slack">#${acc[0]}</span><span class="pill">HubSpot: ${acc[2] || acc[1]}</span>`;
+}
+
+function onClientKey(e) {
+  const list = document.getElementById('autocompleteList');
+  const items = list.querySelectorAll('.autocomplete-item');
+  if (e.key === 'ArrowDown') { acActiveIdx = Math.min(acActiveIdx + 1, items.length - 1); highlightAc(items); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { acActiveIdx = Math.max(acActiveIdx - 1, 0); highlightAc(items); e.preventDefault(); }
+  else if (e.key === 'Enter' && acActiveIdx >= 0) {
+    const val = document.getElementById('clientName').value;
+    const matches = getMatches(val);
+    if (matches[acActiveIdx]) selectAccount(ACCOUNTS.indexOf(matches[acActiveIdx]));
+    e.preventDefault();
+  } else if (e.key === 'Escape') { list.style.display = 'none'; }
+}
+
+function highlightAc(items) {
+  items.forEach((el, i) => el.classList.toggle('active', i === acActiveIdx));
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.input-wrap')) {
+    document.getElementById('autocompleteList').style.display = 'none';
+  }
+});
+
+// ── Generate ──────────────────────────────────────────────────────────────────
+async function generate() {
+  const clientInput = document.getElementById('clientName').value.trim();
+  const highlights = document.getElementById('highlights').value.trim();
+  if (!clientInput) return;
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.textContent = 'Generating…';
+
+  const wrap = document.getElementById('outputWrap');
+  const box = document.getElementById('outputBox');
+  wrap.style.display = 'block';
+  box.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div>Pulling account context…</div>';
+  document.getElementById('copyBtn').style.display = 'none';
+  document.getElementById('sourceTags').innerHTML = '';
+
+  const acc = selectedAccount;
+  const slackChannel = acc ? acc[0] : null;
+  const hubspotName = acc ? (acc[2] || acc[1]) : clientInput;
+  const displayName = acc ? acc[1] : clientInput;
+
+  let slackContext = '';
+  let hubspotContext = '';
+  const sourcesUsed = [];
+
+  // Pull Slack + HubSpot in parallel
+  box.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div>Reading HubSpot & Slack…</div>';
+
+  const fetchSlack = slackChannel ? fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 800,
+      system: 'You retrieve and summarise recent Slack messages for a Customer Success team. Use the Slack MCP tool to read the specified channel. Return a concise plain-text summary (bullet points) of: open actions, client requests, blockers, and key topics from the last 2 weeks. If the channel has no relevant content, say "No recent activity." Do not include internal PERSUIT-only chatter or emoji reactions.',
+      messages: [{ role: 'user', content: `Read the Slack channel #${slackChannel} and summarise recent activity relevant to our customer success work with ${displayName}.` }],
+      mcp_servers: [{ type: 'url', url: 'https://mcp.slack.com/mcp', name: 'slack' }]
+    })
+  }).then(r => r.json()).catch(() => null) : Promise.resolve(null);
+
+  const fetchHubspot = fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 800,
+      system: 'You retrieve and summarise HubSpot CRM data for a Customer Success team. Use HubSpot MCP tools to find the company and retrieve recent notes, tasks, and activities. Return a concise plain-text summary (bullet points) of: open actions, recent conversation topics, pending decisions, and any logged emails. If nothing is found, say "No recent HubSpot notes."',
+      messages: [{ role: 'user', content: `Find the company "${hubspotName}" in HubSpot and summarise recent notes, tasks, logged emails, and activity.` }],
+      mcp_servers: [{ type: 'url', url: 'https://mcp.hubspot.com/anthropic', name: 'hubspot' }]
+    })
+  }).then(r => r.json()).catch(() => null);
+
+  const [slackData, hubspotData] = await Promise.all([fetchSlack, fetchHubspot]);
+
+  if (slackData) {
+    slackContext = (slackData.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    if (slackContext && !slackContext.toLowerCase().includes('no recent')) sourcesUsed.push('slack');
+  }
+  if (hubspotData) {
+    hubspotContext = (hubspotData.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    if (hubspotContext && !hubspotContext.toLowerCase().includes('no recent')) sourcesUsed.push('hubspot');
+  }
+
+  if (highlights) sourcesUsed.push('manual');
+
+  // Generate agenda
+  box.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div>Drafting agenda…</div>';
+
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  const system = `You are an experienced Customer Success Manager at PERSUIT, a legal technology platform. You write clear, warm, direct client-facing call agendas that drive accountability and action.
+
+Rules:
+- Write a 1-2 sentence warm but direct email opening addressed to the client team
+- List all agenda items numbered (not bulleted)
+- Each numbered item must include: a clear title, who owns it (PERSUIT or Client), and the specific action or decision required
+- Group items under plain-text section headers where relevant — Open Actions, Decisions Needed, Updates, Standing Items — only include sections that have items
+- End with one sentence inviting them to flag anything to add before the call
+- Sign off warmly from the PERSUIT team
+- Plain text only — no markdown, no asterisks, no symbols — ready to paste straight into an email
+- Do not invent items you have no basis for. If context is sparse, keep the agenda short and honest.`;
+
+  const user = `Client: ${displayName}
+Date: ${today}
+
+${hubspotContext ? `HubSpot notes:\n${hubspotContext}\n` : ''}
+${slackContext ? `Slack context (#${slackChannel}):\n${slackContext}\n` : ''}
+${highlights ? `CSM highlights:\n${highlights}` : ''}`;
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system,
+        messages: [{ role: 'user', content: user }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    box.textContent = text;
+    document.getElementById('copyBtn').style.display = 'inline-block';
+
+    // Source tags
+    const tags = document.getElementById('sourceTags');
+    tags.innerHTML = sourcesUsed.map(s => {
+      if (s === 'hubspot') return '<span class="source-tag hs">HubSpot</span>';
+      if (s === 'slack') return '<span class="source-tag slack">Slack</span>';
+      return '<span class="source-tag manual">CSM notes</span>';
+    }).join('');
+
+  } catch(e) {
+    box.textContent = 'Something went wrong generating the agenda. Please try again.';
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Generate Agenda';
+}
+
+function copyText() {
+  const text = document.getElementById('outputBox').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'Copied ✓';
+    setTimeout(() => btn.textContent = 'Copy', 2000);
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') generate();
+});
+</script>
+</body>
+</html>
